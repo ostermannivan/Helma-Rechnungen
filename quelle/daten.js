@@ -29,6 +29,13 @@ const summe = (r) => r.pos.reduce((s, p) => s + betrag(p), 0);
 const heute = () => new Date().toLocaleDateString('sv-SE');
 const dat = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
 const plusTage = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+/* Kalenderwochen nach ISO, gespeichert als Datum des Montags */
+const montag = (iso) => plusTage(iso, -((new Date(iso + 'T12:00').getDay() + 6) % 7));
+const kwNr = (mo) => Math.round((new Date(mo + 'T12:00') - new Date(montag(plusTage(mo, 3).slice(0, 4) + '-01-04') + 'T12:00')) / 604800000) + 1;
+const kwZeit = (mo, strich = ' bis ') => dat(mo).slice(0, 6) + strich + dat(plusTage(mo, 6));
+/* Erste noch nicht abgerechnete Woche dieser Person, sonst die laufende */
+const letzteWochenR = (kundeId) => fertig().filter((r) => kundeId && r.kundeId === kundeId && r.art !== 'storno' && !r.storniert).sort((a, b) => b.nr - a.nr)[0];
+const startwoche = (kundeId) => { const W = fertig().filter((r) => kundeId && r.kundeId === kundeId && r.wochen && r.art !== 'storno' && !r.storniert).flatMap((r) => r.pos.map((p) => p.kw)).filter(Boolean).sort(); return W.length ? plusTage(W[W.length - 1], 7) : montag(heute()); };
 const euro = (c) => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const zahl = (n) => String(n).replace('.', ',');
 /* »12,90«, »12.90«, »1.200,50 €« → Zahl */
@@ -41,7 +48,7 @@ const faellig = (r) => plusTage(r.datum, r.tage || 14);
 const offen = (r) => r.status === 'fertig' && r.art !== 'storno' && !r.storniert && !r.bezahlt;
 const ueberfaellig = (r) => offen(r) && faellig(r) < heute();
 
-const FIRMA_WORT = /\b(gmbh|ug|ag|kg|ohg|gbr|e\.?\s?v\.?|e\.?\s?k\.?|studio|verein|schule|ltd|team)\b/i;
+const FIRMA_WORT = /\b(gmbh|ug|ag|kg|ohg|gbr|e\.?\s?v\.?|e\.?\s?k\.?|ltd|team)\b|(studio|studios|verein|schule|akademie|zentrum)\b/i;
 const rufname = (name) => (FIRMA_WORT.test(name) ? '' : (name.trim().split(/\s+/)[0] || ''));
 /* Adresse aus einer Nachricht erkennen (Zeilen oder mit Kommas getrennt) */
 function lesAdresse(t) {

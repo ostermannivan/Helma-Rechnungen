@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.4 Figtree,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
-button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 :focus-visible{outline:3px solid var(--akz);outline-offset:2px}
 h1,h2{font-family:Questrial,Figtree,sans-serif;font-weight:400;margin:0;line-height:1.15;text-wrap:balance}h1{font-size:32px}h2{font-size:21px}p{margin:0}
 /* Nur der Inhalt rollt, die Leiste steht fest darunter. So lässt Safari keine Lücke, wenn sich seine Adresszeile verkleinert. */
@@ -27,7 +27,7 @@ main{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;paddin
 .hinweis{background:var(--warnw);color:var(--warn);border-radius:14px;padding:12px 14px;font-size:15px}.hinweis .knopf{margin-top:10px;min-height:44px}
 .leer{color:var(--leise);padding:6px 2px}
 .feld{display:block}.feld>span{display:block;font-size:14px;color:var(--leise);margin:0 2px 4px}
-input,textarea{width:100%;min-height:48px;padding:11px 13px;border:1px solid var(--linie);border-radius:12px;background:var(--fl);font-size:17px;appearance:none;-webkit-appearance:none}textarea{resize:vertical;line-height:1.4;display:block}
+input,textarea,select{width:100%;min-height:48px;padding:11px 13px;border:1px solid var(--linie);border-radius:12px;background:var(--fl);font-size:17px;appearance:none;-webkit-appearance:none}textarea{resize:vertical;line-height:1.4;display:block}
 input[type=date]{min-width:0;text-align:left}input::-webkit-date-and-time-value{text-align:left}
 .fehlt input,.fehlt textarea,.liste.fehlt{border-color:var(--akz);box-shadow:0 0 0 2px var(--akzw)}.fmsg{color:var(--akz);font-size:14px;margin:4px 2px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:44px;padding:8px 14px;border-radius:14px;background:var(--fl);border:1px solid var(--linie);font-size:15px}.chip b{font-weight:600;color:var(--akz);margin-left:4px;white-space:nowrap}
@@ -51,3 +51,7 @@ input[type=date]{min-width:0;text-align:left}input::-webkit-date-and-time-value{
 :not(.fehlt)>.fmsg{display:none}.bogen:focus{outline:none}
 .schritte{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:10px}
 .kopf h1{flex:none;overflow-wrap:normal}
+select{background:var(--fl2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239A8A8D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center/20px no-repeat;padding-right:36px;font-weight:600;text-overflow:ellipsis;color:inherit}
+.umschalter{display:flex;background:var(--fl2);border:1px solid var(--linie);border-radius:14px;padding:3px}.umschalter button{flex:1;min-height:44px;text-align:center;border-radius:11px;color:var(--leise);font-size:16px}.umschalter button[aria-pressed=true]{background:var(--fl);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.wkopf,.wfuss{padding:12px}.wfuss{display:flex;flex-direction:column;gap:4px}.woche>*+*{border-top:1px solid var(--linie)}
+.pos.kurz{gap:4px;padding:10px 12px 12px}.pos.kurz .posfuss{gap:12px}.pos.kurz strong{font-weight:600}.pos.kurz .menge{flex:none;width:148px}.pos.kurz .menge>*{height:44px;min-height:44px}.pos.kurz .menge button{font-size:22px;color:var(--ink)}.chip.voll{background:var(--akzw);border-color:transparent;color:var(--akz);font-weight:600}

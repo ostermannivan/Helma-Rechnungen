@@ -69,6 +69,11 @@ const rZeile = (r) => {
 const block = (t, L, f) => L.length > 0 && h('section.block', null, h('h2', null, t), h('div.liste', null, L.map(f)));
 function neueRechnung(kunde, vorlage) {
   const r = { id: uid(), status: 'entwurf', art: 'rechnung', datum: heute(), erstellt: Date.now(), kundeId: null, kunde: null, text: null, pos: vorlage ? vorlage.pos.map((p) => Object.assign({}, p, { datum: heute() })) : [] };
+  const l = kunde && letzteWochenR(kunde.id);
+  if (vorlage && vorlage.wochen) { /* gleiche Leistungen, aber in den nächsten noch offenen Wochen */
+    const K = [...new Set(vorlage.pos.map((p) => p.kw))].sort(), um = Math.round((new Date(startwoche(kunde && kunde.id) + 'T12:00') - new Date(K[0] + 'T12:00')) / 86400000);
+    r.wochen = true; r.pos.forEach((p) => { p.kw = plusTage(p.kw, um); p.datum = p.kw; }); r.kws = K.map((k) => plusTage(k, um));
+  } else if (!vorlage && l && l.wochen) { r.wochen = true; r.kws = [startwoche(kunde.id)]; }
   if (kunde) nimmKunde(r, kunde); sichere('r', r); geh('bearbeiten', r.id);
 }
 const nimmKunde = (r, k) => { r.kundeId = k.id; r.kunde = { name: k.name, zusatz: k.zusatz, strasse: k.strasse, plz: k.plz, ort: k.ort, land: k.land, nr: k.nr, gruss: k.gruss }; };
@@ -113,25 +118,60 @@ function editor(id) {
       kBox.replaceChildren(h('h2', null, 'Für wen?'), h('div.liste', null, h('div.zeile', null, h('span.m', null, h('strong', null, r.kunde.name), h('small', null, [r.kunde.strasse, (r.kunde.plz + ' ' + r.kunde.ort).trim()].filter(Boolean).join(', ') || 'Ohne Adresse')))),
         h('div.reihe', null, k && knopf('Adresse ändern', () => kundeBogen(k, (n) => { nimmKunde(r, n); gesichert(); malKunde(); neuText(); }), 'leise'), knopf('Andere Person', () => { r.kunde = null; r.kundeId = null; gesichert(); malKunde(); neuText(); }, 'leise'))); return; }
     const treffer = h('div.liste'), such = h('input', { type: 'search', placeholder: 'Name eintippen', 'aria-label': 'Kundin oder Kunde suchen', autocomplete: 'off', autocapitalize: 'words', oninput: () => zeig() });
-    const waehl = (k) => { nimmKunde(r, k); gesichert(); malKunde(); neuText(); };
+    const waehl = (k) => { nimmKunde(r, k); if (!r.pos.length) { const l = letzteWochenR(k.id); if (r.wochen == null && l && l.wochen) r.wochen = true; if (r.wochen && (!r.kws || (r.kws.length === 1 && r.kws[0] === montag(heute())))) r.kws = [startwoche(k.id)]; } gesichert(); malKunde(); malPos(); neuText(); };
     const zeig = () => { const q = such.value.trim().toLowerCase(), zl = {}; alle('r').forEach((x) => { if (x.kundeId) zl[x.kundeId] = Math.max(zl[x.kundeId] || 0, x.erstellt); });
       const L = alle('k').filter((k) => !q || (k.name + ' ' + k.ort).toLowerCase().includes(q)).sort((a, b) => (zl[b.id] || 0) - (zl[a.id] || 0) || a.name.localeCompare(b.name, 'de')).slice(0, 5);
       treffer.replaceChildren(...L.map((k) => h('button.zeile', { onclick: () => waehl(k) }, h('span.m', null, h('strong', null, k.name), h('small', null, k.ort || '')))), h('button.zeile', { onclick: () => kundeBogen({ name: such.value.trim() }, waehl) }, h('span.m', { style: 'color:var(--akz);font-weight:600' }, such.value.trim() ? '»' + such.value.trim() + '« neu anlegen' : 'Neu anlegen'))); };
     zeig(); kBox.replaceChildren(h('h2', null, 'Für wen?'), such, treffer);
   }
+  /* ----- Wofür? Entweder einzelne Tage oder Kalenderwochen mit beliebig vielen Leistungen je Woche ----- */
+  const offenePos = new Set(), komplett = (p) => p.text.trim() && p.preis != null;
+  const weg = (p) => { const i = r.pos.indexOf(p); r.pos.splice(i, 1); gesichert(); malPos(); melde('Entfernt', 'Rückgängig', () => { r.pos.splice(i, 0, p); if (!(p.menge > 0)) p.menge = 1; if (p.kw && r.kws && !r.kws.includes(p.kw)) r.kws.push(p.kw); sichere('r', r); if (ansicht.id === r.id) { gesichert(); malPos(); } }); };
+  function posZeile(p) {
+    const b = h('b', null, euro(betrag(p))), auf = () => { b.textContent = euro(betrag(p)); gesichert(); }, kurz = r.wochen && komplett(p) && !offenePos.has(p);
+    const m = h('input', { value: zahl(p.menge), inputmode: 'decimal', 'aria-label': 'Menge', oninput: (e) => { p.menge = lesZahl(e.target.value) || 0; auf(); }, onblur: (e) => { if (!(p.menge > 0)) { p.menge = 1; auf(); } e.target.value = zahl(p.menge); } });
+    const schritt = (d) => () => { if (kurz && p.menge + d <= 0) return weg(p); p.menge = Math.max(p.menge < 1 ? p.menge : 1, Math.round((p.menge + d) * 100) / 100); m.value = zahl(p.menge); auf(); };
+    const menge = h('div.menge', null, h('button', { 'aria-label': 'Weniger', onclick: schritt(-1) }, '−'), m, h('button', { 'aria-label': 'Mehr', onclick: schritt(1) }, '+')), nr = { 'data-pos': r.pos.indexOf(p) };
+    if (kurz) return h('div.pos.kurz', nr, h('div.posfuss', null, h('strong', null, p.text), b), h('div.posfuss', null, h('button', { 'aria-label': p.text + ' ändern', onclick: () => { offenePos.add(p); malPos(); } }, euro(p.preis) + (p.einheit ? ' je ' + p.einheit : '') + ' · Ändern'), menge));
+    const einheit = feld('Einheit', p.einheit, (v) => { p.einheit = v; auf(); }, { placeholder: 'z. B. Std.' });
+    return h('div.pos', nr, feld('Bezeichnung', p.text, (v) => { p.text = v; p.artikelId = null; auf(); }, { placeholder: r.wochen ? 'z. B. Trainingsstunde' : 'z. B. Gutschein Schnupperkurs' }),
+      h('div.reihe', null, feld('Einzelpreis in €', p.preis == null ? '' : euro(p.preis).slice(0, -2), (v) => { const z = lesZahl(v); p.preis = z == null ? null : Math.round(z * 100); auf(); }, { inputmode: 'decimal', placeholder: '0,00', onblur: (e) => { if (p.preis != null) e.target.value = euro(p.preis).slice(0, -2); } }), h('div.feld', null, h('span', null, 'Menge'), menge)),
+      r.wochen ? einheit : h('div.reihe', null, feld('Datum der Leistung', p.datum, (v) => { p.datum = v || heute(); auf(); }, { type: 'date' }), einheit),
+      h('div.posfuss', null, h('button', { onclick: () => weg(p) }, 'Entfernen'), r.wochen && h('button', { onclick: () => { if (!komplett(p)) { const [t, pr] = pBox.querySelectorAll('[data-pos="' + r.pos.indexOf(p) + '"] label.feld'); return p.text.trim() ? fehlt(pr, 'Der Preis fehlt noch.') : fehlt(t, 'Die Bezeichnung fehlt noch.'); } offenePos.delete(p); malPos(); } }, 'Übernehmen'), b));
+  }
+  /* Auswahl: gespeicherte Artikel, bei Wochen zuerst das, was auf dieser Rechnung schon steht */
+  let alleArtikel = false;
+  function auswahl(kw, extra) {
+    const art = alle('a').sort((a, b) => (b.n || 0) - (a.n || 0) || a.text.localeCompare(b.text, 'de')).map((a) => ({ artikelId: a.id, text: a.text, preis: a.preis, einheit: a.einheit || '' })), gleich = (a, b) => a.text.trim().toLowerCase() === b.text.trim().toLowerCase() && a.preis === b.preis, L = [];
+    for (const a of kw ? [...r.pos.filter(komplett), ...art] : art) if (!L.some((x) => gleich(x, a)) && !(kw && L.some((x) => x.artikelId && x.artikelId === a.artikelId))) L.push(a);
+    const dazu = (a) => { const da = r.pos.find((p) => (kw ? p.kw === kw : true) && (kw ? gleich(p, a) : p.artikelId === a.artikelId)); offenePos.clear(); if (da) da.menge = Math.round((da.menge + 1) * 100) / 100; else r.pos.push(Object.assign({ artikelId: a.artikelId || null, text: a.text, preis: a.preis, einheit: a.einheit || '', menge: 1 }, kw ? { kw, datum: kw } : { datum: r.pos.length ? r.pos[r.pos.length - 1].datum : heute() })); gesichert(); malPos(); };
+    /* was in der Woche schon steht, hat seinen eigenen Plus-Knopf */
+    if (kw) for (const p of r.pos.filter((x) => x.kw === kw && komplett(x))) { const i = L.findIndex((a) => gleich(a, p)); if (i >= 0) L.splice(i, 1); }
+    const max = kw ? 5 : 8;
+    return h('div.chips', null, extra, L.slice(0, alleArtikel ? 999 : max).map((a) => h('button.chip', { 'aria-label': a.text + ' hinzufügen', onclick: () => dazu(a) }, '+ ' + a.text, h('b', null, euro(a.preis)))), !alleArtikel && L.length > max && h('button.chip', { onclick: () => { alleArtikel = true; malPos(); } }, 'Alle zeigen'));
+  }
+  const leerPos = (kw) => { const p = Object.assign({ text: '', preis: null, menge: 1, einheit: '' }, kw ? { kw, datum: kw } : { datum: r.pos.length ? r.pos[r.pos.length - 1].datum : heute() }); offenePos.clear(); offenePos.add(p); r.pos.push(p); gesichert(); malPos(); const i = pBox.querySelector('[data-pos="' + r.pos.indexOf(p) + '"] input'); i.focus(); i.scrollIntoView({ block: 'center' }); };
+  function stelleUm(w) {
+    if (!!r.wochen === w) return; r.wochen = w; offenePos.clear();
+    if (w) { for (const p of r.pos) { p.kw = montag(p.datum); p.datum = p.kw; } r.kws = r.pos.length ? [...new Set(r.pos.map((p) => p.kw))] : [startwoche(r.kundeId)]; } else { for (const p of r.pos) delete p.kw; r.kws = null; }
+    gesichert(); malPos();
+  }
+  function wochenKarte(kw, n, alleKw) {
+    const P = r.pos.filter((p) => p.kw === kw), vor = alleKw.slice(0, n).reverse().find((k) => r.pos.some((p) => p.kw === k && komplett(p)));
+    const W = []; for (let k = plusTage(alleKw[0] < montag(heute()) ? alleKw[0] : montag(heute()), -7 * 20), i = 0; i < 60; i++, k = plusTage(k, 7)) W.push(k); if (!W.includes(kw)) W.push(kw);
+    const wahl = h('select', { 'aria-label': 'Kalenderwoche', onchange: (e) => { const zu = e.target.value; for (const p of P) { p.kw = zu; p.datum = zu; } r.kws = r.kws.map((k) => (k === kw ? zu : k)); gesichert(); malPos(); } }, W.map((k) => h('option', { value: k, selected: k === kw, disabled: k !== kw && alleKw.includes(k) }, 'KW ' + kwNr(k) + ' · ' + kwZeit(k))));
+    const wie = !P.length && vor && h('button.chip.voll', { onclick: () => { for (const p of r.pos.filter((x) => x.kw === vor && komplett(x))) r.pos.push(Object.assign({}, p, { kw, datum: kw })); gesichert(); malPos(); } }, 'Wie in KW ' + kwNr(vor));
+    return h('div.liste.woche', { 'data-kw': kw }, h('div.wkopf', null, wahl), P.map(posZeile), h('div.wfuss', null, auswahl(kw, wie), h('div.posfuss', null, h('button', { onclick: () => leerPos(kw) }, P.length || alle('a').length ? 'Etwas anderes' : 'Leistung eintragen'),
+      alleKw.length > 1 && h('button', { onclick: () => { const alt = r.pos.slice(), ak = r.kws.slice(); r.pos = r.pos.filter((p) => p.kw !== kw); r.kws = r.kws.filter((k) => k !== kw); gesichert(); malPos(); melde('KW ' + kwNr(kw) + ' entfernt', 'Rückgängig', () => { r.pos = alt; r.kws = ak; sichere('r', r); if (ansicht.id === r.id) { gesichert(); malPos(); } }); } }, 'Woche entfernen'))));
+  }
   function malPos() { pBox.classList.remove('fehlt');
-    const art = alle('a').sort((a, b) => (b.n || 0) - (a.n || 0) || a.text.localeCompare(b.text, 'de')); let alleA = false;
-    const dazu = (p) => { r.pos.push(Object.assign({ text: '', preis: null, menge: 1, einheit: '', datum: r.pos.length ? r.pos[r.pos.length - 1].datum : heute() }, p)); gesichert(); malPos(); };
-    const chips = h('div.chips'); const malC = () => chips.replaceChildren(...art.slice(0, alleA ? 999 : 8).map((a) => h('button.chip', { 'aria-label': a.text + ' hinzufügen', onclick: () => { const da = r.pos.find((p) => p.artikelId === a.id); if (da) { da.menge++; gesichert(); malPos(); } else dazu({ artikelId: a.id, text: a.text, preis: a.preis, einheit: a.einheit || '' }); } }, '+ ' + a.text, h('b', null, euro(a.preis)))), !alleA && art.length > 8 ? h('button.chip', { onclick: () => { alleA = true; malC(); } }, 'Alle zeigen') : ''); malC();
-    pBox.replaceChildren(h('h2', null, 'Wofür?'), r.pos.length ? h('div.liste', null, r.pos.map((p, i) => {
-      const b = h('b', null, euro(betrag(p))), auf = () => { b.textContent = euro(betrag(p)); gesichert(); };
-      const m = h('input', { value: zahl(p.menge), inputmode: 'decimal', 'aria-label': 'Menge', oninput: (e) => { p.menge = lesZahl(e.target.value) || 0; auf(); }, onblur: (e) => { if (!(p.menge > 0)) { p.menge = 1; auf(); } e.target.value = zahl(p.menge); } });
-      const schritt = (d) => () => { p.menge = Math.max(1, Math.round((p.menge + d) * 100) / 100); m.value = zahl(p.menge); auf(); };
-      return h('div.pos', { 'data-pos': i }, feld('Bezeichnung', p.text, (v) => { p.text = v; p.artikelId = null; auf(); }, { placeholder: 'z. B. Gutschein Schnupperkurs' }),
-        h('div.reihe', null, feld('Einzelpreis in €', p.preis == null ? '' : euro(p.preis).slice(0, -2), (v) => { const z = lesZahl(v); p.preis = z == null ? null : Math.round(z * 100); auf(); }, { inputmode: 'decimal', placeholder: '0,00', onblur: (e) => { if (p.preis != null) e.target.value = euro(p.preis).slice(0, -2); } }), h('div.feld', null, h('span', null, 'Menge'), h('div.menge', null, h('button', { 'aria-label': 'Weniger', onclick: schritt(-1) }, '−'), m, h('button', { 'aria-label': 'Mehr', onclick: schritt(1) }, '+')))),
-        h('div.reihe', null, feld('Datum der Leistung', p.datum, (v) => { p.datum = v || heute(); auf(); }, { type: 'date' }), feld('Einheit', p.einheit, (v) => { p.einheit = v; auf(); }, { placeholder: 'z. B. Std.' })),
-        h('div.posfuss', null, h('button', { onclick: () => { r.pos.splice(i, 1); gesichert(); malPos(); melde('Entfernt', 'Rückgängig', () => { r.pos.splice(i, 0, p); sichere('r', r); if (ansicht.id === r.id) { gesichert(); malPos(); } }); } }, 'Entfernen'), b));
-    })) : '', chips, knopf(art.length ? 'Etwas anderes' : 'Artikel oder Leistung eintragen', () => { dazu({}); pBox.querySelector('.pos:last-child input').focus(); }));
+    const art = h('div.umschalter', { role: 'group', 'aria-label': 'Abrechnen nach' }, [[false, 'Einzelne Tage'], [true, 'Kalenderwochen']].map(([w, t]) => h('button', { 'aria-pressed': String(!!r.wochen === w), onclick: () => stelleUm(w) }, t)));
+    if (r.wochen) {
+      if (!r.kws || !r.kws.length) r.kws = [startwoche(r.kundeId)];
+      const K = [...r.kws].sort(), naechste = plusTage(K[K.length - 1], 7);
+      pBox.replaceChildren(h('h2', null, 'Wofür?'), art, ...K.map(wochenKarte), knopf('KW ' + kwNr(naechste) + ' hinzufügen', () => { offenePos.clear(); r.kws.push(naechste); gesichert(); malPos(); pBox.querySelector('[data-kw="' + naechste + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' }); })); return;
+    }
+    pBox.replaceChildren(h('h2', null, 'Wofür?'), art, r.pos.length ? h('div.liste', null, r.pos.map(posZeile)) : '', auswahl(), knopf(alle('a').length ? 'Etwas anderes' : 'Artikel oder Leistung eintragen', () => leerPos()));
   }
   function pruefe() {
     if (!r.kunde) return fehlt(kBox, 'Bitte wähle aus, für wen die Rechnung ist.');
@@ -147,6 +187,7 @@ function editor(id) {
   function abschluss() {
     const nr = naechsteNr(), inhalt = (x) => JSON.stringify(x.pos.map((p) => [p.text, p.preis, p.menge, p.datum])), gleich = fertig().find((x) => x.kundeId === r.kundeId && !x.storniert && x.art !== 'storno' && inhalt(x) === inhalt(r));
     const fest = (senden) => { if (r.status !== 'entwurf') return; const f = firma();
+      if (r.wochen) { r.pos.sort((a, b) => (a.kw < b.kw ? -1 : a.kw > b.kw ? 1 : 0)); r.kws = [...new Set(r.pos.map((p) => p.kw))]; }
       r.nr = naechsteNr(); r.status = 'fertig'; r.tage = +f.tage || 14; r.text = rText(r); r.absender = f; sichere('r', r);
       for (const p of r.pos) { let a = hole('a', p.artikelId) || alle('a').find((x) => x.text.trim().toLowerCase() === p.text.trim().toLowerCase()); if (!a) a = { id: uid(), text: p.text.trim(), n: 0 }; a.preis = p.preis; a.einheit = p.einheit; a.n = (a.n || 0) + 1; sichere('a', a); }
       zu(); geh('zeigen', r.id); if (senden) sende(r); };
@@ -186,7 +227,7 @@ function detail(id) {
   const st = r.art === 'storno', setz = (o) => { Object.assign(r, o); sichere('r', r); zeichne(); };
   const stand = st ? 'Storno zu Rechnung ' + r.stornoNr : r.storniert ? 'Storniert durch Nr. ' + r.storniert : r.bezahlt ? 'Bezahlt am ' + dat(r.bezahlt) : (r.gesendet ? 'Gesendet am ' + dat(r.gesendet) : 'Noch nicht gesendet') + ' · fällig am ' + dat(faellig(r));
   const storno = (neu) => { zu(); const s = { id: uid(), status: 'fertig', art: 'storno', nr: naechsteNr(), datum: heute(), erstellt: Date.now(), kundeId: r.kundeId, kunde: r.kunde, text: '', absender: r.absender, stornoNr: r.nr, stornoDatum: r.datum, pos: r.pos.map((p) => Object.assign({}, p, { menge: -p.menge })) }; sichere('r', s); r.storniert = s.nr; r.bezahlt = null; sichere('r', r);
-    if (neu) { neueRechnung(hole('k', r.kundeId), r); const n = hole('r', ansicht.id); n.pos = r.pos.map((p) => Object.assign({}, p)); if (!n.kunde) { n.kunde = r.kunde; n.kundeId = r.kundeId; } sichere('r', n); zeichne(); melde('Storniert. Hier kannst du sie richtig schreiben.'); } else { geh('zeigen', s.id); melde('Storniert. Schick die Stornorechnung bitte auch ab.'); } };
+    if (neu) { neueRechnung(hole('k', r.kundeId), r); const n = hole('r', ansicht.id); n.pos = r.pos.map((p) => Object.assign({}, p)); n.wochen = r.wochen; n.kws = r.wochen ? [...new Set(r.pos.map((p) => p.kw))] : null; if (!n.kunde) { n.kunde = r.kunde; n.kundeId = r.kundeId; } sichere('r', n); zeichne(); melde('Storniert. Hier kannst du sie richtig schreiben.'); } else { geh('zeigen', s.id); melde('Storniert. Schick die Stornorechnung bitte auch ab.'); } };
   let zu; const fragStorno = () => { zu = bogen('Rechnung ' + r.nr + ' stornieren?', h('p', null, 'Eine verschickte Rechnung darf nicht mehr geändert werden. Die App schreibt deshalb eine Stornorechnung, die sie aufhebt.'), knopf('Stornieren und neu schreiben', () => storno(true), 'haupt'), knopf('Nur stornieren', () => storno(false))); };
   const erinnern = () => { const g = r.kunde.gruss, t = 'Hallo' + (g ? ' ' + g : '') + ', bestimmt ist es nur untergegangen: Die Rechnung Nr. ' + r.nr + ' vom ' + dat(r.datum) + ' über ' + euro(summe(r)) + ' ist noch offen. Magst du sie in den nächsten Tagen überweisen? Vielen Dank! Liebe Grüße, ' + r.absender.name; if (navigator.share) teile({ text: t }); else navigator.clipboard.writeText(t).then(() => melde('Erinnerung kopiert. Du kannst sie jetzt einfügen.'), () => melde('Das Kopieren hat nicht geklappt.')); };
   return [h('main', null, h('div.kopf', null, h('button.zurueck', { onclick: () => geh('r') }, '‹ Zurück'), standZeile()),
@@ -241,7 +282,7 @@ function firmaBogen(f, danach) {
 }
 function gib(name, inhalt, typ) { const d = new File([inhalt], name, { type: typ }); if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [d] })) return teile({ files: [d] }); const a = h('a', { href: URL.createObjectURL(d), download: name }); document.body.append(a); a.click(); a.remove(); melde('Gespeichert bei den Downloads'); }
 async function importiere(j) { if (!j || j.app !== 'helma-rechnungen' || !j.daten || !j.daten['e.firma']) throw new Error(); for (const k in j.daten) { const i = k.indexOf('.'), hier = D[k]; if (!/^[kare]$/.test(k.slice(0, i)) || (hier && hier.status === 'fertig')) continue; sichere(k.slice(0, i), j.daten[k]); } }
-function csv(J) { const q = (s) => '"' + String(s == null ? '' : s).replace(/"/g, '""').replace(/^([=+@-])(?=\D)/, "'$1") + '"', Z = fertig().filter((r) => r.datum.startsWith(J) || (r.bezahlt || '').startsWith(J)).sort((a, b) => a.nr - b.nr); return '\ufeff' + [['Nummer', 'Datum', 'Kunde', 'Wofür', 'Betrag', 'Bezahlt am', 'Hinweis'].map(q).join(';'), ...Z.map((r) => [q(r.nr), q(dat(r.datum)), q(r.kunde.name), q(r.pos.map((p) => p.text).join(', ')), (summe(r) / 100).toFixed(2).replace('.', ','), q(dat(r.bezahlt)), q(r.art === 'storno' ? 'Storno zu ' + r.stornoNr : r.storniert ? 'Storniert durch ' + r.storniert : '')].join(';'))].join('\r\n'); }
+function csv(J) { const q = (s) => '"' + String(s == null ? '' : s).replace(/"/g, '""').replace(/^([=+@-])(?=\D)/, "'$1") + '"', Z = fertig().filter((r) => r.datum.startsWith(J) || (r.bezahlt || '').startsWith(J)).sort((a, b) => a.nr - b.nr); return '\ufeff' + [['Nummer', 'Datum', 'Kunde', 'Wofür', 'Betrag', 'Bezahlt am', 'Hinweis'].map(q).join(';'), ...Z.map((r) => [q(r.nr), q(dat(r.datum)), q(r.kunde.name), q([...new Set(r.pos.map((p) => p.text))].join(', ')), (summe(r) / 100).toFixed(2).replace('.', ','), q(dat(r.bezahlt)), q(r.art === 'storno' ? 'Storno zu ' + r.stornoNr : r.storniert ? 'Storniert durch ' + r.storniert : '')].join(';'))].join('\r\n'); }
 function mehr() {
   const f = firma(), z = (t, s, fn) => h('button.zeile', { onclick: fn }, h('span.m', null, h('strong', null, t), s && h('small', null, s))), J = [...new Set([heute().slice(0, 4), ...fertig().flatMap((r) => [r.datum.slice(0, 4), (r.bezahlt || '').slice(0, 4)])])].filter(Boolean).sort().reverse();
   const datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => { const d = e.target.files[0]; if (d) try { await importiere(JSON.parse(await d.text())); zeichne(); melde('Sicherung eingespielt'); } catch (x) { melde('Diese Datei ist keine Sicherung der App.'); } } });
@@ -269,5 +310,6 @@ addEventListener('pageshow', (e) => { if (e.persisted) pruefeFassung(); });
 setInterval(() => { if (!document.hidden) pruefeFassung(); }, 300000);
 
 Abgleich.start(); zeichne(); pruefeFassung();
+if (LS.get('fassung', '') !== VERSION) { LS.set('fassung', VERSION); if (hole('e', 'firma')) melde('Die App ist jetzt auf dem neuesten Stand (' + VERSION + ').'); }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

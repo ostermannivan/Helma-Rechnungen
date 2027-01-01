@@ -14,9 +14,10 @@ function blatt(r) {
   const T = (x, yy, t, o = {}) => s.push(Object.assign({ x, y: yy, t: String(t == null ? '' : t), g: 10 }, o));
   const seite = () => { s = []; S.push(s); y = 24; };
   const SP = [L + 2, 95, 121, 143, 161, R - 2]; /* Bezeichnung, Datum, Einzelpreis, Menge, Einheit, Betrag */
+  const wochen = r.pos.some((p) => p.kw), P = wochen ? [...r.pos].sort((a, b) => (a.kw < b.kw ? -1 : a.kw > b.kw ? 1 : 0)) : r.pos;
   const kopf = () => {
     const yy = y + 4.8;
-    T(SP[0], yy, 'Bezeichnung', { b: 1 }); T(SP[1], yy, 'Datum', { b: 1, a: 'middle' }); T(SP[2], yy, 'Einzelpreis (€)', { b: 1, a: 'middle' }); T(SP[3], yy, 'Menge', { b: 1, a: 'middle' }); T(SP[4], yy, 'Einheit', { b: 1, a: 'middle' }); T(SP[5], yy, 'Betrag', { b: 1, a: 'end' });
+    T(SP[0], yy, 'Bezeichnung', { b: 1 }); T(SP[1], yy, wochen ? 'Woche' : 'Datum', { b: 1, a: 'middle' }); T(SP[2], yy, 'Einzelpreis (€)', { b: 1, a: 'middle' }); T(SP[3], yy, 'Menge', { b: 1, a: 'middle' }); T(SP[4], yy, 'Einheit', { b: 1, a: 'middle' }); T(SP[5], yy, 'Betrag', { b: 1, a: 'end' });
     s.push({ linie: 1, x: L, y: y + 7, x2: R }); y += 8;
   };
   seite();
@@ -27,10 +28,10 @@ function blatt(r) {
   [['Kundennummer:', k.nr || ''], ['Leistungsdatum:', 's.u.'], ['Rechnungsdatum:', dat(r.datum)], ['Rechnungsnummer:', r.nr || naechsteNr()]].forEach(([a, b], i) => { const x = L + 21.75 + i * 43.5; T(x, 88, a, { b: 1, a: 'middle' }); T(x, 93, b, { a: 'middle' }); });
   T(L, 105, storno ? 'Stornorechnung zu Rechnung Nr. ' + r.stornoNr + ' vom ' + dat(r.stornoDatum) : 'Rechnung', { b: 1, g: 12 });
   y = 112; kopf();
-  for (const p of r.pos) {
-    const z = umbruch(p.text || "", 64), h = z.length * 4.6 + 1.8; if (y + h > 252) { seite(); kopf(); }
+  for (const p of P) {
+    const z = umbruch(p.text || "", 62), h = Math.max(z.length, p.kw ? 2 : 1) * 4.6 + 1.8; if (y + h > 252) { seite(); kopf(); }
     z.forEach((t, i) => T(SP[0], y + 4.2 + i * 4.6, t)); const yy = y + 4.2;
-    T(SP[1], yy, dat(p.datum), { a: 'middle' }); T(SP[2], yy, euro(p.preis || 0), { a: 'middle' }); T(SP[3], yy, zahl(p.menge), { a: 'middle' }); T(SP[4], yy, p.einheit || '', { a: 'middle' }); T(SP[5], yy, euro(betrag(p)), { a: 'end' }); y += h;
+    if (p.kw) { T(SP[1], yy, 'KW ' + kwNr(p.kw), { a: 'middle' }); T(SP[1], yy + 4.1, kwZeit(p.kw, '–'), { a: 'middle', g: 8 }); } else T(SP[1], yy, dat(p.datum), { a: 'middle' }); T(SP[2], yy, euro(p.preis || 0), { a: 'middle' }); T(SP[3], yy, zahl(p.menge), { a: 'middle' }); T(SP[4], yy, p.einheit || '', { a: 'middle' }); T(SP[5], yy, euro(betrag(p)), { a: 'end' }); y += h;
   }
   if (y > 250) seite();
   s.push({ linie: 1, x: 136, y: y + .4, x2: R }); T(138, y + 4.6, 'Rechnungsbetrag', { b: 1 }); T(SP[5], y + 4.6, euro(summe(r)), { b: 1, a: 'end' }); y += 18;
@@ -62,7 +63,7 @@ function vorschau(r) {
 }
 function pdfDatei(r) {
   const d = neuesPdf(); d.setProperties({ title: dateiname(r).slice(0, -4), author: (r.absender || firma()).name });
-  blatt(r).forEach((s, i) => { if (i) d.addPage(); d.setFillColor(...PAPIER); d.rect(0, 0, 210, 297, 'F'); for (const o of s) {
+  blatt(r).forEach((s, i) => { if (i) d.addPage(); d.setFillColor(...PAPIER); d.rect(-2, -2, 214, 301, 'F'); for (const o of s) {
     if (o.linie) { d.setLineWidth(.25); d.line(o.x, o.y, o.x2, o.y); } else if (o.logo) d.addImage(LOGO, 'PNG', o.x, o.y, o.w, o.h, 'logo', 'FAST');
     else if (o.t) { d.setFont('Carlito', o.b ? 'bold' : 'normal'); d.setFontSize(o.g); d.text(o.t, o.x, o.y, { align: o.a === 'middle' ? 'center' : o.a === 'end' ? 'right' : 'left' }); }
   } });
