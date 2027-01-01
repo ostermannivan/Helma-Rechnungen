@@ -177,7 +177,7 @@ async function ablegen(L) {
 function ablageHilfe() {
   const li = (...t) => h('li', null, ...t), b = (t) => h('strong', null, t);
   bogen('Fester iCloud-Ordner', h('p', null, 'Du wählst deinen Ordner einmal im Kurzbefehl »Rechnung ablegen« aus. Danach landet jede Rechnung ohne Nachfrage dort.'),
-    h('ol.schritte', null, li('Öffne die App ', b('Kurzbefehle'), ' und tippe bei ', b('Rechnung ablegen'), ' auf die drei Punkte.'), li('Tippe in der Aktion auf den Namen des Ordners, zum Beispiel ', b('Kurzbefehle'), '. Falls ein Menü erscheint, tippe auf ', b('Ersetzen'), '.'), li('Wähle in iCloud Drive deinen Ordner aus und tippe auf ', b('Öffnen'), '.'), li('Schließe den Kurzbefehl mit ', b('Fertig'), '.')),
+    h('ol.schritte', null, li('Öffne die App ', b('Kurzbefehle'), ' und tippe bei ', b('Rechnung ablegen'), ' auf die drei Punkte.'), li('Tippe in der Aktion auf das blaue Wort ', b('Shortcuts'), ' vor »sichern«, das ist der Ordner. Falls ein Menü erscheint, tippe auf ', b('Ersetzen'), '.'), li('Wähle in iCloud Drive deinen Ordner aus und tippe auf ', b('Öffnen'), '.'), li('Tippe oben links auf den Pfeil zurück. Gespeichert wird von selbst.')),
     h('p.klein', null, 'Ab dann: bei einer Rechnung auf »In iCloud ablegen« tippen und im Teilen-Menü »Rechnung ablegen« wählen. Im neuen Jahr stellst du hier einfach den neuen Ordner ein.'),
     h('p.klein', null, 'Kurzbefehl noch nicht da? Dann leg in der App Kurzbefehle mit + einen neuen an, füge die Aktion zum Sichern einer Datei hinzu, schalte darin »Nach Speicherort fragen« aus und in den Infos »Im Share-Sheet anzeigen« ein.'));
 }
