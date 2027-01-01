@@ -250,9 +250,23 @@ function mehr() {
     h('section.block', null, h('h2', null, 'Für die Steuer'), h('div.liste', null, J.map((j) => z('Liste ' + j, 'Bezahlt: ' + euro(fertig().filter((r) => (r.bezahlt || '').startsWith(j)).reduce((s, r) => s + summe(r), 0)), () => gib('Rechnungen ' + j + '.csv', csv(j), 'text/csv'))))),
     h('section.block', null, h('h2', null, 'iCloud-Ordner'), h('div.liste', null, ohneAblage().length > 0 && z('Rechnungen ablegen', ohneAblage().length + ' noch nicht abgelegt', () => ablegen(ohneAblage())), z('Festen Ordner einrichten', 'Anleitung für den Kurzbefehl', ablageHilfe))),
     h('section.block', null, h('h2', null, 'Sicherheit'), h('div.liste', null, DB_URL && (Abgleich.ort ? z('Code für weitere Geräte', Abgleich.zuletzt ? 'Zuletzt gesichert ' + new Date(Abgleich.zuletzt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr' : 'Noch nicht gesichert', codeBogen) : z('Online-Sicherung einschalten', 'Im Moment liegen die Daten nur hier', ersterStart)),
-      z('Sicherung speichern', 'Alle Daten in einer Datei', () => gib('Rechnungen Sicherung ' + heute() + '.json', JSON.stringify({ app: 'helma-rechnungen', v: 1, daten: D }), 'application/json')), z('Sicherung einspielen', null, () => datei.click()))), datei, h('p.leer', null, 'Version ' + VERSION)), leiste()];
+      z('Sicherung speichern', 'Alle Daten in einer Datei', () => gib('Rechnungen Sicherung ' + heute() + '.json', JSON.stringify({ app: 'helma-rechnungen', v: 1, daten: D }), 'application/json')), z('Sicherung einspielen', null, () => datei.click()))), datei, h('div.liste', null, z('Version ' + VERSION, 'Nach einer neuen Fassung suchen', () => pruefeFassung(true)))), leiste()];
 }
 
-Abgleich.start(); zeichne();
+/* Neue Fassung: iOS lädt eine App vom Home-Bildschirm beim Öffnen oft nicht neu. Darum fragt sie selbst nach und lädt sich neu,
+   aber nie mitten beim Schreiben. Höchstens ein Versuch in zwei Minuten, falls die neue Fassung noch nicht überall liegt. */
+async function pruefeFassung(vonHand) {
+  if (!location.protocol.startsWith('http')) return vonHand && melde('Diese Datei aktualisiert sich nicht von selbst.');
+  let neu; try { neu = ((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/helma-rechnungen-([\d.]+)/) || [])[1]; } catch (e) { return vonHand && melde('Keine Verbindung. Bitte prüfe das Internet.'); }
+  if (!neu || neu === VERSION) return vonHand && melde('Du hast die neueste Fassung.');
+  const a = document.activeElement, beschaeftigt = ansicht.n === 'bearbeiten' || $('#ebene').childElementCount || (a && a.matches('input,textarea'));
+  if (!vonHand && (beschaeftigt || Date.now() - LS.get('neuVersuch', 0) < 120000)) return;
+  LS.set('neuVersuch', Date.now()); location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeFassung(); });
+addEventListener('pageshow', (e) => { if (e.persisted) pruefeFassung(); });
+setInterval(() => { if (!document.hidden) pruefeFassung(); }, 300000);
+
+Abgleich.start(); zeichne(); pruefeFassung();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
