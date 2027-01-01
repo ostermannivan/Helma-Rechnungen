@@ -2,7 +2,7 @@
 """Baut die fertige App in den Ordner darüber (index.html, sw.js, Manifest, Symbole).
 Bei jeder neuen Fassung VERSION hochzählen. Aufruf: python3 bauen.py"""
 import base64, os, shutil
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 Q = os.path.dirname(os.path.abspath(__file__)); Z = os.path.join(Q, '..'); os.makedirs(Z, exist_ok=True)
 lies = lambda n: open(os.path.join(Q, n), encoding='utf-8').read()
 b64 = lambda n: base64.b64encode(open(os.path.join(Q, 'teile', n), 'rb').read()).decode()

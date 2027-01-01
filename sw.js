@@ -1,5 +1,5 @@
 /* Hält die App offline verfügbar. Erst das Netz (damit Aktualisierungen ankommen), sonst die gespeicherte Fassung. */
-const CACHE = 'helma-rechnungen-1.1.0';
+const CACHE = 'helma-rechnungen-1.2.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('helma-rechnungen-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));

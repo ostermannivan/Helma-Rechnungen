@@ -26,11 +26,14 @@ const standZeile = () => { const s = Abgleich.status(); return h('div.stand' + (
 document.addEventListener('abgleich', () => document.querySelectorAll('[data-stand]').forEach((e) => e.replaceWith(standZeile())));
 
 let ansicht = { n: 'r' };
-function geh(n, id) { ansicht = { n, id }; zeichne(); scrollTo(0, 0); }
-function zeichne() {
+function geh(n, id) { ansicht = { n, id }; zeichne(true); }
+/* Nach dem Tippen schiebt iOS die Seite manchmal nicht zurück */
+addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input,textarea')) scrollTo(0, 0); }, 100));
+function zeichne(oben) {
+  const vor = $('main'), y = vor && oben !== true ? vor.scrollTop : 0;
   if (!hole('e', 'firma')) return $('#app').replaceChildren(startAnsicht());
   const A = { r: rechnungen, k: kunden, a: artikel, m: mehr, bearbeiten: editor, zeigen: detail };
-  $('#app').replaceChildren(...[A[ansicht.n](ansicht.id)].flat());
+  $('#app').replaceChildren(...[A[ansicht.n](ansicht.id)].flat()); $('main').scrollTop = y;
 }
 /* Neues von einem anderen Gerät: nicht mitten ins Tippen hinein neu zeichnen */
 document.addEventListener('neuedaten', function neu() { if ((document.activeElement && document.activeElement.matches('input,textarea')) || $('#ebene').childElementCount) return void setTimeout(neu, 1500); zeichne(); });
@@ -96,7 +99,13 @@ function editor(id) {
   const zurueck = () => { if (!r.kunde && !r.pos.length && r.text == null) loesche('r', r.id); geh('r'); };
   const textFeld = feld('Text auf der Rechnung', rText(r), (v) => { r.text = v; gesichert(); auto.hidden = false; }, { mehrzeilig: true, rows: 8 });
   const auto = knopf('Wieder den Standardtext nehmen', () => { r.text = null; neuText(); gesichert(); }, 'leise'); auto.hidden = r.text == null;
-  const neuText = () => { if (r.text == null) { textFeld.querySelector('textarea').value = rText(r); auto.hidden = true; } };
+  /* Selbst geänderter Text bleibt, nur der Name in der Begrüßung zieht mit */
+  let gruss = (r.kunde && r.kunde.gruss) || '';
+  const neuText = () => {
+    const neu = (r.kunde && r.kunde.gruss) || '', an = (g) => 'Hallo' + (g ? ' ' + g : '') + ',';
+    if (r.text != null && r.text.startsWith(an(gruss))) { r.text = an(neu) + r.text.slice(an(gruss).length); textFeld.querySelector('textarea').value = r.text; gesichert(); }
+    gruss = neu;
+    if (r.text == null) { textFeld.querySelector('textarea').value = rText(r); auto.hidden = true; } };
 
   function malKunde() { kBox.classList.remove('fehlt');
     if (r.kunde) { const k = hole('k', r.kundeId);
@@ -223,8 +232,8 @@ function artikelBogen(a) {
 /* ----- Mehr ----- */
 function firmaBogen(f, danach) {
   const F = {}, x = (k, n, a) => (F[k] = feld(n, f[k], (v) => { f[k] = typeof LEER[k] === 'number' ? parseInt(v, 10) || LEER[k] : v.trim(); }, a));
-  const zu = bogen('Deine Angaben', x('name', 'Name auf der Rechnung'), x('inhaber', 'Vollständiger Name (Fußzeile)'), x('strasse', 'Straße und Hausnummer'), h('div.reihe', null, x('plz', 'PLZ', { inputmode: 'numeric' }), x('ort', 'Ort')), x('iban', 'IBAN', { autocapitalize: 'characters' }), h('div.reihe', null, x('bic', 'BIC'), x('bank', 'Bank')), x('tel', 'Telefon', { inputmode: 'tel' }), x('mail', 'E-Mail', { inputmode: 'email', autocapitalize: 'none' }), x('web', 'Webseite', { autocapitalize: 'none' }), x('steuernr', 'Steuernummer oder USt-IdNr.', { hilfe: 'Ab Rechnungen über 250 € nötig' }),
-    h('div.reihe', null, x('naechsteNr', 'Nächste Rechnungsnummer', { inputmode: 'numeric' }), x('tage', 'Tage zum Bezahlen', { inputmode: 'numeric' })),
+  const zu = bogen('Deine Angaben', x('name', 'Name auf der Rechnung'), x('inhaber', 'Vollständiger Name (Fußzeile)'), x('strasse', 'Straße und Hausnummer'), h('div.reihe', null, x('plz', 'PLZ', { inputmode: 'numeric' }), x('ort', 'Ort')), x('iban', 'IBAN', { autocapitalize: 'characters' }), h('div.reihe', null, x('bic', 'BIC'), x('bank', 'Bank')), x('tel', 'Telefon', { inputmode: 'tel' }), x('mail', 'E-Mail', { inputmode: 'email', autocapitalize: 'none' }), x('web', 'Webseite', { autocapitalize: 'none' }), x('steuernr', 'Steuernummer oder USt-IdNr.', { hilfe: 'Für Rechnungen über 250 € nötig' }),
+    h('div.reihe', null, x('naechsteNr', 'Nächste Nummer', { inputmode: 'numeric' }), x('tage', 'Tage zum Bezahlen', { inputmode: 'numeric' })),
     knopf('Speichern', () => { for (const [k, t] of [['name', 'Der Name fehlt noch.'], ['strasse', 'Die Straße fehlt noch.'], ['ort', 'Der Ort fehlt noch.']]) if (!f[k]) return fehlt(F[k], t); if (!ibanOk(f.iban)) return fehlt(F.iban, 'Diese IBAN stimmt nicht. Bitte vergleiche sie noch einmal.');
       const max = Math.max(0, ...fertig().map((r) => r.nr)); if (f.naechsteNr <= max) { f.naechsteNr = max + 1; } zu(); danach(); }, 'haupt'));
 }
