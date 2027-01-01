@@ -14,9 +14,11 @@ function sichere(art, o) {
 }
 function loesche(art, id) { const k = art + '.' + id, alt = D[k]; delete D[k]; LS.del('d.' + k); Abgleich.merke(k); return alt; }
 
-const VORLAGE = 'Hallo {Name}, vielen Dank für deine Bestellung! Den Rechnungsbetrag kannst du innerhalb der nächsten {Tage} Tage an das unten aufgeführte Konto senden. Vielen Dank!\n\nBei Rückfragen stehe ich wie gewohnt jederzeit zur Verfügung.\n\nMit den liebsten Grüßen,\n{Absender}';
+const VORLAGE = 'Vielen Dank für dein Vertrauen!\n\nBitte überweise den oben stehenden Rechnungsbetrag innerhalb der nächsten {Tage} Tage auf das unten stehende Konto.\n\nBei Rückfragen stehe ich wie gewohnt jederzeit zur Verfügung.\n\nMit den liebsten Grüßen\n{Absender}';
+/* Der erste Standardtext (bis 1.2.0) wird überall durch den neuen ersetzt, selbst geschriebene Texte bleiben */
+const ALTTEXT = /^Hallo[^,\n]*, vielen Dank für deine Bestellung! Den Rechnungsbetrag kannst du innerhalb der nächsten \S+ Tage an das unten aufgeführte Konto senden\. Vielen Dank!\s+Bei Rückfragen stehe ich wie gewohnt jederzeit zur Verfügung\.\s+Mit den liebsten Grüßen,?\s+[^\n]+\s*$/;
 const LEER = { id: 'firma', name: '', inhaber: '', strasse: '', plz: '', ort: '', tel: '', mail: '', web: '', iban: '', bic: '', bank: '', steuernr: '', tage: 14, vorlage: VORLAGE, naechsteNr: 1, naechsteKd: 1 };
-const firma = () => Object.assign({}, LEER, hole('e', 'firma'));
+const firma = () => { const f = Object.assign({}, LEER, hole('e', 'firma')); if (ALTTEXT.test(f.vorlage)) f.vorlage = VORLAGE; return f; };
 
 const fertig = () => alle('r').filter((r) => r.status === 'fertig');
 const naechsteNr = () => Math.max(+firma().naechsteNr || 1, ...fertig().map((r) => r.nr + 1));

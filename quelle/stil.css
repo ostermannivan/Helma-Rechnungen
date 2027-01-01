@@ -34,7 +34,7 @@ input[type=date]{min-width:0;text-align:left}input::-webkit-date-and-time-value{
 .pos{padding:14px;display:flex;flex-direction:column;gap:10px}.pos+.pos{border-top:1px solid var(--linie)}.pos .reihe{align-items:flex-end}
 .menge{display:flex;align-items:center}.menge input{border-radius:0;text-align:center;padding:11px 2px}.menge button{flex:none;width:44px;height:48px;background:var(--fl2);text-align:center;font-size:22px}.menge button:first-child{border-radius:12px 0 0 12px}.menge button:last-child{border-radius:0 12px 12px 0}
 .posfuss{display:flex;justify-content:space-between;align-items:center}.posfuss button{color:var(--akz);min-height:44px;font-size:15px}.posfuss b{font-weight:600;font-variant-numeric:tabular-nums}
-.blaetter{display:flex;flex-direction:column;gap:10px}.blatt{width:100%;display:block;background:#FEF6F7;border-radius:6px;border:1px solid var(--linie);font-family:Carlito,sans-serif}
+.blaetter{display:flex;flex-direction:column;gap:10px}.blatt{width:100%;display:block;background:#FDECF0;border-radius:6px;border:1px solid var(--linie);font-family:Carlito,sans-serif}
 .unten{flex:none;background:var(--fl);border-top:1px solid var(--linie);padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 .unten>div{max-width:620px;margin:0 auto;display:flex}
 .tab{flex:1;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--leise)}.tab[aria-current]{color:var(--akz);font-weight:600}.tab svg{width:24px;height:24px}

@@ -1,5 +1,5 @@
 /* ===== Rechnungsblatt: ein Aufbau, zwei Ausgaben (Vorschau als SVG und PDF), damit beides gleich aussieht. Maße in mm ===== */
-const PT = 0.352778, PAPIER = [254, 246, 247], TON = [247, 231, 234]; /* ganz leichtes Rosa, Tabellenkopf etwas kräftiger */
+const PT = 0.352778, PAPIER = [253, 236, 240]; /* das ganze Blatt gleichmäßig zartrosa */
 [['400', CR], ['700', CB]].forEach(([weight, d]) => { const f = new FontFace('Carlito', b64d(d), { weight }); document.fonts.add(f); f.load(); });
 function neuesPdf() {
   const d = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
@@ -15,7 +15,7 @@ function blatt(r) {
   const seite = () => { s = []; S.push(s); y = 24; };
   const SP = [L + 2, 95, 121, 143, 161, R - 2]; /* Bezeichnung, Datum, Einzelpreis, Menge, Einheit, Betrag */
   const kopf = () => {
-    s.push({ rect: 1, x: L, y, w: R - L, h: 7 }); const yy = y + 4.8;
+    const yy = y + 4.8;
     T(SP[0], yy, 'Bezeichnung', { b: 1 }); T(SP[1], yy, 'Datum', { b: 1, a: 'middle' }); T(SP[2], yy, 'Einzelpreis (€)', { b: 1, a: 'middle' }); T(SP[3], yy, 'Menge', { b: 1, a: 'middle' }); T(SP[4], yy, 'Einheit', { b: 1, a: 'middle' }); T(SP[5], yy, 'Betrag', { b: 1, a: 'end' });
     s.push({ linie: 1, x: L, y: y + 7, x2: R }); y += 8;
   };
@@ -33,8 +33,8 @@ function blatt(r) {
     T(SP[1], yy, dat(p.datum), { a: 'middle' }); T(SP[2], yy, euro(p.preis || 0), { a: 'middle' }); T(SP[3], yy, zahl(p.menge), { a: 'middle' }); T(SP[4], yy, p.einheit || '', { a: 'middle' }); T(SP[5], yy, euro(betrag(p)), { a: 'end' }); y += h;
   }
   if (y > 250) seite();
-  s.push({ rect: 1, x: 136, y, w: R - 136, h: 6.6 }); T(138, y + 4.6, 'Rechnungsbetrag', { b: 1 }); T(SP[5], y + 4.6, euro(summe(r)), { b: 1, a: 'end' }); y += 18;
-  const txt = umbruch(storno ? 'Hiermit storniere ich die oben genannte Rechnung vollständig. Sie muss nicht bezahlt werden.\n\nMit den liebsten Grüßen,\n' + f.name : rText(r), R - L);
+  s.push({ linie: 1, x: 136, y: y + .4, x2: R }); T(138, y + 4.6, 'Rechnungsbetrag', { b: 1 }); T(SP[5], y + 4.6, euro(summe(r)), { b: 1, a: 'end' }); y += 18;
+  const txt = umbruch(storno ? 'Hiermit storniere ich die oben genannte Rechnung vollständig. Sie muss nicht bezahlt werden.\n\nMit den liebsten Grüßen\n' + f.name : rText(r), R - L);
   for (const z of txt) { if (y > 258) seite(); T(L, y, z); y += 4.9; }
   y += 7; if (y > 260) seite();
   T(L, y, 'Im ausgewiesenen Rechnungsbetrag ist gemäß §19 UStG keine Umsatzsteuer enthalten.', { g: 8 });
@@ -55,7 +55,7 @@ function vorschau(r) {
   const box = document.createElement('div'); box.className = 'blaetter'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Vorschau der Rechnung');
   for (const s of blatt(r)) {
     const v = el('svg', { viewBox: '0 0 210 297', class: 'blatt' });
-    for (const o of s) v.append(o.rect ? el('rect', { x: o.x, y: o.y, width: o.w, height: o.h, fill: 'rgb(' + TON + ')' }) : o.linie ? el('line', { x1: o.x, x2: o.x2, y1: o.y, y2: o.y, stroke: '#000', 'stroke-width': .25 }) : o.logo ? el('image', { x: o.x, y: o.y, width: o.w, height: o.h, href: LOGO }) : el('text', { x: o.x, y: o.y, 'font-size': o.g * PT, 'font-weight': o.b ? 700 : 400, 'text-anchor': o.a || 'start', fill: o.hell ? '#999' : '#000' }, o.t));
+    for (const o of s) v.append(o.linie ? el('line', { x1: o.x, x2: o.x2, y1: o.y, y2: o.y, stroke: '#000', 'stroke-width': .25 }) : o.logo ? el('image', { x: o.x, y: o.y, width: o.w, height: o.h, href: LOGO }) : el('text', { x: o.x, y: o.y, 'font-size': o.g * PT, 'font-weight': o.b ? 700 : 400, 'text-anchor': o.a || 'start', fill: o.hell ? '#999' : '#000' }, o.t));
     box.append(v);
   }
   return box;
@@ -63,7 +63,7 @@ function vorschau(r) {
 function pdfDatei(r) {
   const d = neuesPdf(); d.setProperties({ title: dateiname(r).slice(0, -4), author: (r.absender || firma()).name });
   blatt(r).forEach((s, i) => { if (i) d.addPage(); d.setFillColor(...PAPIER); d.rect(0, 0, 210, 297, 'F'); for (const o of s) {
-    if (o.rect) { d.setFillColor(...TON); d.rect(o.x, o.y, o.w, o.h, 'F'); } else if (o.linie) { d.setLineWidth(.25); d.line(o.x, o.y, o.x2, o.y); } else if (o.logo) d.addImage(LOGO, 'PNG', o.x, o.y, o.w, o.h, 'logo', 'FAST');
+    if (o.linie) { d.setLineWidth(.25); d.line(o.x, o.y, o.x2, o.y); } else if (o.logo) d.addImage(LOGO, 'PNG', o.x, o.y, o.w, o.h, 'logo', 'FAST');
     else if (o.t) { d.setFont('Carlito', o.b ? 'bold' : 'normal'); d.setFontSize(o.g); d.text(o.t, o.x, o.y, { align: o.a === 'middle' ? 'center' : o.a === 'end' ? 'right' : 'left' }); }
   } });
   return new File([d.output('blob')], dateiname(r), { type: 'application/pdf' });

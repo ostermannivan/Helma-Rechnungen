@@ -93,6 +93,7 @@ function rechnungen() {
 /* ----- Rechnung schreiben: jede Eingabe wird sofort gesichert ----- */
 function editor(id) {
   const r = hole('r', id); if (!r || r.status !== 'entwurf') { ansicht = { n: r ? 'zeigen' : 'r', id }; return r ? detail(id) : rechnungen(); }
+  if (r.text != null && ALTTEXT.test(r.text)) { r.text = null; sichere('r', r); }
   let pt; const vs = h('div'), sum = h('b'), kBox = h('div.block'), pBox = h('div.block');
   const mal = () => { vs.replaceChildren(vorschau(r)); };
   const gesichert = () => { sichere('r', r); sum.textContent = euro(summe(r)); clearTimeout(pt); pt = setTimeout(mal, 250); };
@@ -207,7 +208,7 @@ function kundeBogen(k, danach, nurAdresse) {
     const da = neu && alle('k').find((x) => x.name.trim().toLowerCase() === o.name.toLowerCase() && (!o.plz || !x.plz || x.plz === o.plz)); if (da) { for (const x of ['strasse', 'plz', 'ort', 'zusatz']) if (o[x]) da[x] = o[x]; sichere('k', da); melde(da.name + ' gab es schon und wird genommen.'); zu(); return danach(da); }
     if (!o.nr) o.nr = naechsteKd(); o.gruss = o.gruss.trim(); sichere('k', o); zu(); danach(o); };
   const zu = bogen(neu ? 'Neu anlegen' : 'Angaben ändern', neu && h('label.feld', null, h('span', null, 'Adresse aus einer Nachricht einfügen'), h('textarea', { rows: 2, placeholder: 'Hier einfügen, die Felder füllen sich von selbst', oninput: (e) => fuell(e.target.value) })),
-    f('name', 'Name', { autocapitalize: 'words' }), f('strasse', 'Straße und Hausnummer', { autocapitalize: 'words' }), h('div.reihe', null, f('plz', 'PLZ', { inputmode: 'numeric' }), h('div', { style: 'flex:2' }, f('ort', 'Ort', { autocapitalize: 'words' }))), f('gruss', 'Im Text begrüßen mit', { hilfe: 'Leer lassen für »Hallo,«' }), f('zusatz', 'Zusatz, falls nötig', { placeholder: 'z. B. c/o oder Firma' }), f('land', 'Land, falls nicht Deutschland'), knopf('Speichern', ok, 'haupt'));
+    f('name', 'Name', { autocapitalize: 'words' }), f('strasse', 'Straße und Hausnummer', { autocapitalize: 'words' }), h('div.reihe', null, f('plz', 'PLZ', { inputmode: 'numeric' }), h('div', { style: 'flex:2' }, f('ort', 'Ort', { autocapitalize: 'words' }))), f('gruss', 'In Erinnerungen begrüßen mit', { hilfe: 'Leer lassen für »Hallo,«' }), f('zusatz', 'Zusatz, falls nötig', { placeholder: 'z. B. c/o oder Firma' }), f('land', 'Land, falls nicht Deutschland'), knopf('Speichern', ok, 'haupt'));
 }
 function kunden() {
   const box = h('div'), K = alle('k').sort((a, b) => a.name.localeCompare(b.name, 'de')); let q = '';
@@ -243,7 +244,7 @@ function csv(J) { const q = (s) => '"' + String(s == null ? '' : s).replace(/"/g
 function mehr() {
   const f = firma(), z = (t, s, fn) => h('button.zeile', { onclick: fn }, h('span.m', null, h('strong', null, t), s && h('small', null, s))), J = [...new Set([heute().slice(0, 4), ...fertig().flatMap((r) => [r.datum.slice(0, 4), (r.bezahlt || '').slice(0, 4)])])].filter(Boolean).sort().reverse();
   const datei = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => { const d = e.target.files[0]; if (d) try { await importiere(JSON.parse(await d.text())); zeichne(); melde('Sicherung eingespielt'); } catch (x) { melde('Diese Datei ist keine Sicherung der App.'); } } });
-  const text = () => { let v = f.vorlage; const zu = bogen('Standardtext', h('p.klein', null, '{Name}, {Tage} und {Absender} ersetzt die App von selbst.'), feld('Text', v, (x) => { v = x; }, { mehrzeilig: true, rows: 10 }), knopf('Speichern', () => { f.vorlage = v; sichere('e', f); zu(); }, 'haupt'), knopf('Ursprünglichen Text nehmen', () => { f.vorlage = VORLAGE; sichere('e', f); zu(); }, 'leise')); };
+  const text = () => { let v = f.vorlage; const zu = bogen('Standardtext', h('p.klein', null, '{Tage} und {Absender} ersetzt die App von selbst. Mit {Name} kannst du auch den Vornamen einsetzen.'), feld('Text', v, (x) => { v = x; }, { mehrzeilig: true, rows: 10 }), knopf('Speichern', () => { f.vorlage = v; sichere('e', f); zu(); }, 'haupt'), knopf('Ursprünglichen Text nehmen', () => { f.vorlage = VORLAGE; sichere('e', f); zu(); }, 'leise')); };
   return [h('main', null, h('div.kopf', null, h('h1', null, 'Mehr'), standZeile()),
     h('div.liste', null, z('Deine Angaben', 'Adresse, Bank, nächste Nummer ' + naechsteNr(), () => firmaBogen(f, () => { sichere('e', f); zeichne(); })), z('Standardtext', 'Steht auf jeder neuen Rechnung', text)),
     h('section.block', null, h('h2', null, 'Für die Steuer'), h('div.liste', null, J.map((j) => z('Liste ' + j, 'Bezahlt: ' + euro(fertig().filter((r) => (r.bezahlt || '').startsWith(j)).reduce((s, r) => s + summe(r), 0)), () => gib('Rechnungen ' + j + '.csv', csv(j), 'text/csv'))))),
